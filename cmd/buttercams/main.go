@@ -17,10 +17,12 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/jxburros/buttercams/internal/api"
 	"github.com/jxburros/buttercams/internal/config"
@@ -30,6 +32,7 @@ import (
 	"github.com/jxburros/buttercams/internal/media"
 	"github.com/jxburros/buttercams/internal/mover"
 	"github.com/jxburros/buttercams/internal/naming"
+	"github.com/jxburros/buttercams/internal/update"
 	"github.com/jxburros/buttercams/internal/version"
 	"github.com/jxburros/buttercams/internal/winsvc"
 	"github.com/jxburros/buttercams/internal/worker"
@@ -193,7 +196,7 @@ func runRebuildIndex(args []string) error {
 
 func runSetup(args []string) error {
 	if len(args) == 0 {
-		return errors.New("setup needs a command: init, install-service, uninstall-service or test-destination")
+		return errors.New("setup needs a command: init, install-service, uninstall-service, test-destination or apply-update")
 	}
 	switch args[0] {
 	case "init":
@@ -204,8 +207,43 @@ func runSetup(args []string) error {
 		return setupUninstallService(args[1:])
 	case "test-destination":
 		return setupTestDestination(args[1:])
+	case "apply-update":
+		return setupApplyUpdate(args[1:])
 	}
 	return fmt.Errorf("unknown setup command %q", args[0])
+}
+
+// setupApplyUpdate runs a downloaded installer and then makes sure the
+// service runs again (spec 11.5). The service starts it from a copy of
+// buttercams.exe in <dataRoot>\updates, so the installer can replace the
+// installed one.
+func setupApplyUpdate(args []string) error {
+	fs := flag.NewFlagSet("setup apply-update", flag.ExitOnError)
+	installer := fs.String("installer", "", "the installer to run")
+	logPath := fs.String("log", "", "the installer's log file")
+	result := fs.String("result", "", "where to write the installer's result")
+	_ = fs.Parse(args)
+	if *installer == "" || *logPath == "" || *result == "" {
+		return errors.New("apply-update needs --installer, --log and --result")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Minute)
+	defer cancel()
+	return update.Apply(ctx, update.ApplyOptions{
+		Installer: *installer, Log: *logPath, Result: *result,
+		Run: func(ctx context.Context, exe string, args []string) (int, error) {
+			cmd := exec.CommandContext(ctx, exe, args...)
+			err := cmd.Run()
+			var ee *exec.ExitError
+			if errors.As(err, &ee) {
+				return ee.ExitCode(), nil
+			}
+			if err != nil {
+				return -1, err
+			}
+			return 0, nil
+		},
+		StartService: winsvc.StartService,
+	})
 }
 
 // envDefault fills an empty flag from an environment variable.

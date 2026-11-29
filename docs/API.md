@@ -145,6 +145,61 @@ recommends setting one.
 
 The CSV destinations column is a `;`-separated list of destination ids.
 
+### ONVIF (2.1, Admin)
+
+Setup aids for the camera form (spec 11.4). They read from cameras and
+change nothing, in the cameras or in ButterCams.
+
+`POST /cameras/onvif/query`
+
+```json
+{
+  "id": "front-door",          // optional: a saved camera whose password is used when none is sent
+  "serviceUrl": "http://192.168.1.50/onvif/device_service", // optional, from a search; replaces host and port
+  "host": "192.168.1.50", "port": 80,   // port 0 or absent means 80
+  "username": "admin", "password": "secret"
+}
+```
+
+400 with field `host`, `onvifPort` or `serviceUrl` when the input is unusable.
+Otherwise 200 with:
+
+```json
+{
+  "ok": true, "error": "",     // error is a sentence for the form when ok is false
+  "serviceUrl": "http://192.168.1.50/onvif/device_service",
+  "manufacturer": "HIKVISION", "model": "DS-2CD2143G2-I", "firmware": "V5.7.3", "serialNumber": "…", "hardwareId": "…",
+  "profiles": [
+    { "token": "Profile_1", "name": "mainStream", "videoCodec": "h265", "width": 2688, "height": 1520,
+      "fps": 20, "bitrateKbps": 4096, "audioCodec": "G.711",
+      "rtspUrl": "rtsp://192.168.1.50:554/Streaming/Channels/101", // never with credentials
+      "host": "192.168.1.50", "port": 554, "path": "/Streaming/Channels/101", "error": "" }
+  ],
+  "mainProfile": "Profile_1",  // suggested for recording; "" when no H.264/H.265 profile
+  "subProfile": "Profile_2",   // suggested sub stream (same host and port); "" when none
+  "clockOffsetSeconds": -3,    // camera clock minus server clock
+  "warnings": []
+}
+```
+
+`POST /cameras/onvif/discover` (no body) searches for about 3 seconds:
+
+```json
+{
+  "devices": [
+    { "address": "urn:uuid:…", "serviceUrl": "http://192.168.1.50/onvif/device_service",
+      "serviceUrls": ["http://192.168.1.50/onvif/device_service"], "host": "192.168.1.50", "port": 80,
+      "name": "Front Door", "hardware": "DS-2CD2143G2-I", "location": "", "types": ["NetworkVideoTransmitter"],
+      "from": "192.168.1.50",
+      "cameras": ["front-door"] }   // saved cameras with this host
+  ],
+  "interfaces": ["192.168.1.10"],   // where the search was sent from
+  "warnings": []
+}
+```
+
+409 `busy` while another search runs.
+
 ## Destinations
 
 `GET /destinations` →
@@ -229,6 +284,7 @@ newest first. `limit` defaults to 200 (max 1000). `before` pages backwards by id
   "counts": {"cameras": 60, "enabledCameras": 58, "destinations": 2, "workers": 10},
   "rebuild": {"running": false, "startedAt": null, "finishedAt": null, "error": "", "segments": 0},
   "live": {"enabled": true, "mainStream": true},
+  "updates": {"includePreview": false},   // 2.2; PUT /system accepts {"updates": {"includePreview": true}}
   "media": {                       // the media process (live view and playback)
     "enabled": true, "state": "running",   // running | starting | off
     "viewers": 3, "overflows": 0, "memBytes": 52428800,
@@ -243,9 +299,30 @@ newest first. `limit` defaults to 200 (max 1000). `before` pages backwards by id
 | --- | --- | --- |
 | PUT | `/system` | Body: any of `{"server": {...}, "staging": {"path","minFreePercent","minFreeGB"}, "logging": {"retentionDays"}, "live": {"enabled","mainStream"}}` → same shape as `GET /system`. Changing the address, port or HTTPS restarts the listener about a second after the response |
 | POST | `/system/rebuild-index` | `202 {"started": true}`; progress under `rebuild` in `GET /system` |
+| GET | `/system/update` | 2.2, Admin. The update center's state (below); never contacts GitHub |
+| POST | `/system/update/check` | 2.2, Admin. Asks GitHub for the newest release → the state |
+| POST | `/system/update/install` | 2.2, Admin. Body `{"version": "2.3.0"}`: the version the last check offered. `202` with the state; follow `install` with `GET /system/update`. `409 cannot_install` (not offered, not newer, or the installer cannot run here) or `409 busy` |
 | POST | `/system/certificate` | Body: `{"certPem","keyPem"}` or `{"pfxBase64","password"}` → `200 {"certificate": {...}}` |
 | GET | `/system/config/export` | `config.json` with every password removed (admin only) |
 | POST | `/system/config/import` | Body: a config document. Passwords are kept for cameras/destinations whose `id` already exists |
+
+Update center state (spec 11.5):
+
+```json
+{
+  "current": "2.2.0", "repo": "jxburros/ButterCams",
+  "canInstall": true, "reason": "",        // reason says why updates must be installed by hand
+  "check": {                               // null until checked since the service started
+    "checkedAt": "…", "includePreview": false, "error": "", "updateAvailable": true,
+    "latest": {"version": "2.3.0", "tag": "v2.3.0", "name": "…", "notes": "…", "publishedAt": "…",
+               "prerelease": false, "url": "https://github.com/…/releases/tag/v2.3.0", "installerSize": 12345678}
+  },
+  "install": {"state": "idle", "version": "", "error": "", "bytes": 0, "total": 0, "startedAt": "…"},
+                                           // idle | downloading | starting | started (the installer has it) | failed
+  "last": {"from": "2.1.0", "to": "2.2.0", "installed": true, "exitCode": 0, "log": "…", "finishedAt": "…"}
+                                           // the update before this start; null when none
+}
+```
 
 ## Users (admin only)
 

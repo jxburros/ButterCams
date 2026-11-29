@@ -78,8 +78,10 @@ The workflows work without these, but they are what makes the rules stick:
 - The files are **not code-signed**. Windows SmartScreen warns about them
   until they are signed with a certificate; `SHA256SUMS.txt` lets a download
   be checked but does not stop the warning.
-- ButterCams does not update itself. An upgrade is running the new
-  installer (docs/OPERATIONS.md, section 11).
+- Updates from the System page (spec 11.5) need a published release with
+  the installer and `SHA256SUMS.txt` named as above. A release marked
+  pre-release is offered only to servers that opted into previews, and its
+  version must have a `-suffix`.
 
 ## Updating the toolkit
 

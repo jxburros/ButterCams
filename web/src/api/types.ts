@@ -189,6 +189,77 @@ export interface SubStreamTestResult {
   warnings: string[];
 }
 
+/** Body of POST /cameras/onvif/query. */
+export interface OnvifQueryInput {
+  /** A saved camera whose password is used when `password` is empty. */
+  id?: string;
+  /** Device service address from a search; when set, host and port are not used. */
+  serviceUrl?: string;
+  host?: string;
+  /** The camera's ONVIF (HTTP) port; 0 or absent means 80. */
+  port?: number;
+  username: string;
+  password?: string;
+}
+
+export interface OnvifProfile {
+  token: string;
+  name: string;
+  /** h264, h265, jpeg, mpeg4 or as the camera says. */
+  videoCodec: string;
+  width: number;
+  height: number;
+  fps: number;
+  bitrateKbps: number;
+  audioCodec: string;
+  /** Stream address without credentials; "" when the camera gave none. */
+  rtspUrl: string;
+  host: string;
+  port: number;
+  path: string;
+  error: string;
+}
+
+/** Response of POST /cameras/onvif/query. */
+export interface OnvifInfo {
+  ok: boolean;
+  error: string;
+  serviceUrl: string;
+  manufacturer: string;
+  model: string;
+  firmware: string;
+  serialNumber: string;
+  hardwareId: string;
+  profiles: OnvifProfile[];
+  /** Suggested profile tokens; "" when none fits. */
+  mainProfile: string;
+  subProfile: string;
+  clockOffsetSeconds: number;
+  warnings: string[];
+}
+
+export interface OnvifDevice {
+  address: string;
+  serviceUrl: string;
+  serviceUrls: string[];
+  host: string;
+  port: number;
+  name: string;
+  hardware: string;
+  location: string;
+  types: string[];
+  from: string;
+  /** IDs of saved cameras on this host. */
+  cameras: string[];
+}
+
+/** Response of POST /cameras/onvif/discover. */
+export interface OnvifDiscoverResponse {
+  devices: OnvifDevice[];
+  interfaces: string[];
+  warnings: string[];
+}
+
 /** Body of POST /cameras/import. */
 export interface CameraImportRequest {
   /** CSV text: `name,host,port,path,username,password,destinations` (destinations separated by `;`). */
@@ -424,6 +495,71 @@ export interface SystemInfo {
   rebuild: RebuildStatus;
   live: LiveSettings;
   media: MediaStatus;
+  /** Absent from a server older than 2.2. */
+  updates?: UpdateSettings;
+}
+
+/** Update center setting (spec 11.5). */
+export interface UpdateSettings {
+  /** Also offer preview (pre-release) versions. */
+  includePreview: boolean;
+}
+
+export interface UpdateRelease {
+  version: string;
+  tag: string;
+  name: string;
+  /** Release notes, as written on GitHub (Markdown). */
+  notes: string;
+  publishedAt: Timestamp;
+  prerelease: boolean;
+  /** The release's page on GitHub. */
+  url: string;
+  installerSize: number;
+}
+
+export interface UpdateCheck {
+  checkedAt: Timestamp;
+  includePreview: boolean;
+  /** Why the check failed; "" when it worked. */
+  error: string;
+  /** The newest release of the channel; null when there is none or the check failed. */
+  latest: UpdateRelease | null;
+  updateAvailable: boolean;
+}
+
+export type UpdateInstallState = 'idle' | 'downloading' | 'starting' | 'started' | 'failed';
+
+export interface UpdateInstall {
+  state: UpdateInstallState;
+  version: string;
+  error: string;
+  bytes: number;
+  total: number;
+  startedAt: Timestamp;
+}
+
+export interface UpdateLast {
+  from: string;
+  to: string;
+  installed: boolean;
+  exitCode: number | null;
+  log: string;
+  finishedAt: Timestamp;
+}
+
+/** GET /system/update and the answers of check and install. */
+export interface UpdateStatus {
+  current: string;
+  repo: string;
+  canInstall: boolean;
+  /** Why updates must be installed by hand; "" when they can be installed from here. */
+  reason: string;
+  /** null until an Admin has checked since the service started. */
+  check: UpdateCheck | null;
+  install: UpdateInstall;
+  /** The update installed (or attempted) before this start; null when none. */
+  last: UpdateLast | null;
 }
 
 /** Live view and playback switches (spec 16.8). */
@@ -458,6 +594,7 @@ export interface SystemUpdate {
   staging?: StagingSettings;
   logging?: LoggingSettings;
   live?: Partial<LiveSettings>;
+  updates?: Partial<UpdateSettings>;
 }
 
 /** Response of POST /system/rebuild-index (202). */

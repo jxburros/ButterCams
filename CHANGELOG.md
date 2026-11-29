@@ -5,6 +5,36 @@ workflow publishes the sections of every version since the last release as
 the release notes, so write them for the people who install ButterCams.
 `bump` (see docs/RELEASING.md) adds the section for a new version.
 
+## 2.2.0
+
+Updates from the System page:
+
+- **System → Updates → Check for updates** asks GitHub whether a newer
+  version exists and shows what changed. ButterCams never checks by
+  itself.
+- **Install** downloads the new installer, checks it against the
+  release's checksum file and runs it. Recording stops for about a minute
+  while the service restarts; settings, accounts and recordings are kept.
+  If the installation fails, the service is started again on the old
+  version. The result appears on the page and in Events.
+- *Also offer preview versions* includes pre-releases.
+- Installing from the page needs the service to run as Local System or
+  another administrator; otherwise the page links the release to install by
+  hand. Servers on 2.1 or older update to 2.2 by running the installer as
+  before.
+
+## 2.1.0
+
+ONVIF:
+
+- **Cameras → Find cameras** searches the server's network for ONVIF
+  cameras and adds one with its name and address filled in.
+- **Get streams from the camera** in the camera form asks the camera over
+  ONVIF for its make, model and streams, and fills in the host, port, path
+  and sub stream path. It warns when the camera's clock is off.
+- ONVIF only helps fill in the form. Recording still uses the RTSP address,
+  and cameras without ONVIF are added as before.
+
 ## 2.0.1
 
 Fixes from a review of the whole of ButterCams after version 2.0.0.

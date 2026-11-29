@@ -8,10 +8,17 @@ import { CameraStateBadge } from '../components/Badge';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CheckboxField } from '../components/Fields';
 import { REFRESH_MS, useLoad, usePageTitle } from '../lib/hooks';
+import type { CameraPrefill } from './CameraForm';
 import { CameraForm, cameraToInput } from './CameraForm';
+import { CameraDiscovery } from './CameraDiscovery';
 import { CameraImport } from './CameraImport';
 
-type View = { kind: 'list' } | { kind: 'add' } | { kind: 'edit'; camera: Camera } | { kind: 'import' };
+type View =
+  | { kind: 'list' }
+  | { kind: 'add'; prefill?: CameraPrefill }
+  | { kind: 'edit'; camera: Camera }
+  | { kind: 'import' }
+  | { kind: 'discover' };
 
 export function CamerasPage() {
   usePageTitle('Cameras');
@@ -103,8 +110,9 @@ export function CamerasPage() {
           <Alert kind="error">The destination list could not be loaded: {destinations.error}</Alert>
         ) : null}
         <CameraForm
-          key={editing?.id ?? 'new'}
+          key={editing?.id ?? `new-${view.kind === 'add' ? (view.prefill?.host ?? '') : ''}`}
           camera={editing}
+          prefill={view.kind === 'add' ? (view.prefill ?? null) : null}
           existingIds={list.map((camera) => camera.id)}
           destinations={destinationList}
           onCancel={() => open({ kind: 'list' })}
@@ -114,6 +122,23 @@ export function CamerasPage() {
             setNotice(editing ? `${saved.name} was saved.` : `${saved.name} was added.`);
             void cameras.reload();
           }}
+        />
+      </>
+    );
+  }
+
+  if (isAdmin && view.kind === 'discover') {
+    return (
+      <>
+        <div className="page-header">
+          <div className="page-title">
+            <p className="eyebrow">Camera setup</p>
+            <h1>Cameras</h1>
+          </div>
+        </div>
+        <CameraDiscovery
+          onAdd={(prefill) => open({ kind: 'add', prefill })}
+          onClose={() => open({ kind: 'list' })}
         />
       </>
     );
@@ -145,6 +170,9 @@ export function CamerasPage() {
             <button type="button" className="button button-primary" onClick={() => open({ kind: 'add' })}>
               <Icon name="plus" size={18} />
               Add camera
+            </button>
+            <button type="button" className="button" onClick={() => open({ kind: 'discover' })}>
+              Find cameras
             </button>
             <button type="button" className="button" onClick={() => open({ kind: 'import' })}>
               Bulk import

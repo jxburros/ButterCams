@@ -6,6 +6,9 @@ import type {
   CameraImportResponse,
   CameraInput,
   CameraTestResult,
+  OnvifDiscoverResponse,
+  OnvifInfo,
+  OnvifQueryInput,
   CamerasResponse,
   CertificateInfo,
   CertificateResponse,
@@ -33,6 +36,7 @@ import type {
   UserCreate,
   UserUpdate,
   UsersResponse,
+  UpdateStatus,
 } from './types';
 
 const BASE = '/api/v1';
@@ -242,6 +246,18 @@ export const api = {
       sub: result.sub ? { ...result.sub, warnings: list(result.sub.warnings) } : null,
     };
   },
+  onvifQuery: async (body: OnvifQueryInput): Promise<OnvifInfo> => {
+    const info = await request<OnvifInfo>('POST', '/cameras/onvif/query', { body });
+    return { ...info, profiles: list(info.profiles), warnings: list(info.warnings) };
+  },
+  onvifDiscover: async (): Promise<OnvifDiscoverResponse> => {
+    const response = await request<OnvifDiscoverResponse>('POST', '/cameras/onvif/discover', { body: {} });
+    return {
+      devices: list(response.devices).map((device) => ({ ...device, cameras: list(device.cameras) })),
+      interfaces: list(response.interfaces),
+      warnings: list(response.warnings),
+    };
+  },
   importCameras: async (body: CameraImportRequest): Promise<CameraImportResponse> => {
     const response = await request<CameraImportResponse>('POST', '/cameras/import', { body });
     return {
@@ -317,6 +333,9 @@ export const api = {
   updateSystem: async (body: SystemUpdate): Promise<SystemInfo> =>
     tidySystem(await request<SystemInfo>('PUT', '/system', { body })),
   rebuildIndex: () => request<RebuildStarted>('POST', '/system/rebuild-index'),
+  updateStatus: () => request<UpdateStatus>('GET', '/system/update'),
+  checkForUpdate: () => request<UpdateStatus>('POST', '/system/update/check'),
+  installUpdate: (version: string) => request<UpdateStatus>('POST', '/system/update/install', { body: { version } }),
   uploadCertificate: async (body: CertificateUpload): Promise<CertificateResponse> => {
     const response = await request<CertificateResponse>('POST', '/system/certificate', { body });
     return { certificate: { ...response.certificate, dnsNames: list(response.certificate.dnsNames) } };

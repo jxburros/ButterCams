@@ -10,6 +10,7 @@ import { LoggingSection } from './system/LoggingSection';
 import { NetworkSection } from './system/NetworkSection';
 import { RebuildSection } from './system/RebuildSection';
 import { StagingSection } from './system/StagingSection';
+import { UpdateSection } from './system/UpdateSection';
 import { UsersSection } from './system/UsersSection';
 
 /** Headings of the sections below, for the jump links at the top. */
@@ -22,6 +23,7 @@ const SECTIONS: [string, string][] = [
   ['logging-heading', 'Logging'],
   ['config-heading', 'Configuration'],
   ['rebuild-heading', 'Rebuild index'],
+  ['update-heading', 'Updates'],
   ['about-heading', 'Version and uptime'],
 ];
 
@@ -78,6 +80,7 @@ export function SystemPage() {
           <LoggingSection key={`logging-${revision}`} system={info} onUpdated={system.replace} />
           <ConfigSection onImported={() => void afterImport()} />
           <RebuildSection rebuild={info.rebuild} onStarted={() => void system.reload()} />
+          <UpdateSection system={info} onUpdated={system.replace} />
           <AboutSection system={info} />
         </div>
       )}

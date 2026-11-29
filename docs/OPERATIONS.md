@@ -73,6 +73,24 @@ folders are never touched.
 fields, or fill in host, port and path yourself. Tick the destinations the
 camera's recordings should go to.
 
+**ONVIF.** Most cameras made in the last ten years speak ONVIF, and then
+ButterCams can fill in the address for you:
+
+- **Cameras → Find cameras** lists the ONVIF cameras on the server's own
+  network (same subnet; routers and VLANs stop the search). **Add** opens
+  the form with the name and address filled in.
+- In the form, enter the user name and password and press **Get streams
+  from the camera**. Host, port, path and sub stream path are filled in
+  from what the camera reports; the table lets you pick other streams.
+  Then use Test connection and save.
+
+If it does not work: switch ONVIF on in the camera's web page (it is often
+off by default); try the ONVIF port the camera's manual gives (80, 8000,
+8080 or 8899 are common); on Hikvision and some others, ONVIF has its own
+user list – add an ONVIF user there and enter it in the ONVIF fields. A
+camera without ONVIF is added by its RTSP address as before. ONVIF is only
+used while filling in the form; recording never depends on it.
+
 **Test connection** connects once and shows the codec, resolution, frame
 rate, keyframe interval, audio, and whether the camera allows a second
 connection. When a sub stream path is filled in, it tests that too.
@@ -292,6 +310,19 @@ Live view and playback:
   list of recordings in line with what is on disk. Recording continues while
   it runs.
 
+- **Updates:** *Check for updates* asks GitHub whether a newer version
+  exists, and shows what changed. ButterCams never checks by itself; a
+  server without internet simply gets no answer. *Install* downloads the
+  installer, checks it against the release's checksum file, and runs it:
+  **recording stops for about a minute** while the service is replaced and
+  restarted, then carries on by itself. Settings, accounts and recordings
+  are kept. The page shows the result when the service is back, and Events
+  has an *update installed* or *update failed* entry. The download and the
+  installer's log are in `<dataRoot>\updates`. *Also offer preview
+  versions* includes pre-releases. Installing from the page needs the
+  service to run as Local System or another administrator; otherwise the
+  page links the release to install by hand.
+
 ## 10. Files and logs
 
 | Path | Content |
@@ -322,6 +353,7 @@ buttercams.exe setup init ...                   prepare a data folder and the fi
 buttercams.exe setup install-service ...        register and start the service
 buttercams.exe setup uninstall-service [--remove-data]
 buttercams.exe setup test-destination --dest-path PATH [--dest-user U]
+buttercams.exe setup apply-update ...           used by the update center (System → Updates)
 ```
 
 Forgot every administrator password: stop the service, delete
@@ -353,6 +385,7 @@ go test ./...                                      # unit and integration tests
 cd web && npm test && cd ..                        # unit tests of the players
 
 go run ./test/simulator/cmd/camsim --count 8 --audio pcmu --sub   # simulated cameras on rtsp://127.0.0.1:8554/cam1…, sub streams on /cam1/sub…
+go run ./test/simulator/cmd/camsim --listen <LAN IP>:8554 --sub --onvif-port 8080 --discovery   # … with ONVIF, found by Find cameras
 ./buttercams setup init --data-root ./data --admin-user admin --admin-password "correct horse"
 ./buttercams console --data-root ./data            # then open https://localhost:8650
 ```

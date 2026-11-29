@@ -32,6 +32,8 @@ Then read:
 | `internal/restream` | The loopback RTSP server inside each worker that offers main streams to the media process |
 | `internal/media` | The media process: stream hub, live muxer and WebSocket, playback file server |
 | `internal/mover` | Copy with verification, retention selection, deletes |
+| `internal/onvif` | ONVIF for the camera form: WS-Discovery search and read-only device/stream queries (spec 11.4) |
+| `internal/update` | Update center: GitHub release check, verified download, the `setup apply-update` helper (spec 11.5) |
 | `internal/api` | HTTPS server, accounts and camera limits, handlers, event stream, reverse proxy to the media process |
 | `internal/config`, `internal/index`, `internal/ipc` | config.json, SQLite index, JSON-lines messages |
 | `internal/audio`, `internal/mp4meta`, `internal/naming`, `internal/logx` | G.711/G.726 → AAC, MP4 metadata and repair, file naming, logging |

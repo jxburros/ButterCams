@@ -36,6 +36,14 @@ type Config struct {
 	Destinations  []Destination `json:"destinations"`
 	Cameras       []Camera      `json:"cameras"`
 	Live          Live          `json:"live"`
+	Updates       Updates       `json:"updates"`
+}
+
+// Updates configures the update center (spec 11.5). ButterCams contacts
+// GitHub only when an Admin asks it to; this only chooses what it offers.
+type Updates struct {
+	// IncludePreview also offers preview (pre-release) versions.
+	IncludePreview bool `json:"includePreview"`
 }
 
 // Live configures live view and playback (spec 16.8).

@@ -1106,6 +1106,7 @@ func (s *Server) systemPayload() map[string]any {
 			"destinations": len(cfg.Destinations), "workers": s.backend.Workers()},
 		"rebuild": s.backend.Rebuild(),
 		"live":    map[string]any{"enabled": cfg.Live.Enabled, "mainStream": cfg.Live.MainStream},
+		"updates": cfg.Updates,
 		"media":   s.backend.MediaStatus(),
 	}
 }
@@ -1143,6 +1144,9 @@ func (s *Server) handleSystemPut(w http.ResponseWriter, r *http.Request) {
 			Enabled    *bool `json:"enabled"`
 			MainStream *bool `json:"mainStream"`
 		} `json:"live"`
+		Updates *struct {
+			IncludePreview *bool `json:"includePreview"`
+		} `json:"updates"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		s.writeFail(w, err)
@@ -1203,6 +1207,9 @@ func (s *Server) handleSystemPut(w http.ResponseWriter, r *http.Request) {
 			if in.Live.MainStream != nil {
 				c.Live.MainStream = *in.Live.MainStream
 			}
+		}
+		if in.Updates != nil && in.Updates.IncludePreview != nil {
+			c.Updates.IncludePreview = *in.Updates.IncludePreview
 		}
 		return nil
 	})

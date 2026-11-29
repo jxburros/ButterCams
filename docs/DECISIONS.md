@@ -498,7 +498,7 @@ The service smoke test moved from the CI workflow to `installer\smoke.ps1`
 so the release build runs the same one. Nothing is code-signed (no
 certificate), and there is no self-update: spec section 3 rules out cloud
 services, and an upgrade is running the new installer. See
-`docs/RELEASING.md`.
+`docs/RELEASING.md`. (Changed in 2.2 at the owner's request: decision 66.)
 
 ## v2 as built
 
@@ -761,6 +761,75 @@ limit (4 MB) once, up to the size kept; the normal limit applies from its
 first write. Without this, a 4K stream with long keyframe intervals showed
 a new viewer nothing until its next keyframe.
 
+### 65. ONVIF is read-only and saves nothing
+
+Added at the owner's request (spec 11.4). ONVIF only fills in the camera
+form: the recorder keeps using the saved RTSP address, so a camera whose
+ONVIF is broken or switched off records exactly as before, and nothing new
+is stored in `config.json`. The calls are Media (Profile S) only, which
+every ONVIF camera answers; Media2 is left out (docs/IDEAS.md).
+
+- WS-Security password digest is sent on every call, with the camera's
+  time from `GetSystemDateAndTime`, because many cameras refuse tokens
+  that are minutes off. HTTP digest is answered when a camera asks for it.
+  Basic authentication is never used.
+- Camera HTTPS certificates are self-made, so they are not verified; the
+  password is never sent in clear either way.
+- A stream address of `0.0.0.0` or loopback, which some cameras report, is
+  replaced with the address the camera was reached on. Credentials inside
+  a reported RTSP address are dropped.
+- A suggested sub stream must share the main stream's host and port,
+  because the configuration only has a sub stream *path*.
+- Discovery sends two Probes (types `NetworkVideoTransmitter` and
+  `tds:Device`, each twice) from each IPv4 interface with
+  `golang.org/x/net/ipv4` choosing the interface, and keeps answers whose
+  `RelatesTo` names one of them. It only listens; no port is opened for
+  long. Windows Firewall allows the unicast answers to a multicast request
+  by default.
+- "Cameras at this address" matches by host only; an NVR with several
+  channels shows all its cameras.
+
+### 66. The update center: on request only, through a helper
+
+Added at the owner's request (spec 11.5). It lifts the "no self-update" of
+decision 44 and makes GitHub the one outside service ButterCams talks to.
+The owner chose one-click install, contacting GitHub only when asked, and
+stable releases with previews as an option.
+
+- **No automatic checks.** Many recorders sit on networks without
+  internet, and a timer that calls out is the kind of surprise spec 3
+  forbids. The last check is kept in memory only.
+- **The installer, not a file swap.** The installer already knows how to
+  upgrade (stop the service, replace the program, migrate, restart, keep
+  the service account). Replacing `buttercams.exe` from inside the running
+  service would duplicate that and cannot replace a running file.
+- **A helper outside the service.** The installer stops the service that
+  started it, so the service cannot wait for it. A copy of
+  `buttercams.exe` runs `setup apply-update`, started with
+  `CREATE_BREAKAWAY_FROM_JOB | DETACHED_PROCESS` (without breakaway when a
+  job forbids it), so the service's kill-on-close job does not take it
+  down. It runs from `<dataRoot>\updates` so the installer can replace the
+  installed program. Windows restarts a service only after a crash, not
+  after the clean stop the installer makes, so the helper starts the
+  service again afterwards whatever happened.
+- **Trust.** Files are not code-signed (decision 44), so the checks are:
+  HTTPS to GitHub hosts only (`github.com`, `api.github.com`,
+  `*.githubusercontent.com`), the release's `SHA256SUMS.txt`, and GitHub's
+  asset digest when the API gives one. This protects against a broken or
+  altered download, not against someone who can publish releases in the
+  repository; signing would.
+- **Versions.** Semantic versions; a pre-release is older than its release,
+  and a `-dev` build is older than the release of the same number. A
+  preview is offered only when `updates.includePreview` is set, and a
+  release's `prerelease` flag must agree with its version.
+- **The result after the restart.** `pending.json` records what was
+  started; the helper writes the installer's exit code to `result.json`.
+  At start, an update that may still be running (no result yet, under an
+  hour old, old version) is left alone, because Windows may restart the
+  service while the installer works.
+- Only the newest version found by the last check can be installed, and
+  only when it is newer: no downgrades and no reinstalling from the page.
+
 ## Not verified here
 
 The build environment was Linux without a Windows machine. These parts are
@@ -775,6 +844,23 @@ cross-build and the collection and verification of the release files were
 run locally with the toolkit, but the hosted run (Inno Setup, smoke test,
 draft, publication) happens for the first time when it is dispatched. Use
 the dry run first.
+
+### Update center (2.2)
+
+Tested on Linux against a fake GitHub (check, verification, helper start,
+result after a restart) and with the real release list (check and UI).
+Not run on Windows: the silent installer started by the service as Local
+System, the helper surviving the service's stop, the helper starting the
+service again, and an update with a custom service account. Try it on a
+test server first, from 2.2.0 to a later version.
+
+### ONVIF (2.1)
+
+Tested against the simulator's ONVIF device (`camsim --onvif-port`), which
+implements WS-Security and HTTP digest independently of the client, and a
+real multicast search on Linux. Not tried: real cameras of any brand,
+Windows Firewall with the service account, servers with several network
+cards.
 
 ### Version 2
 
