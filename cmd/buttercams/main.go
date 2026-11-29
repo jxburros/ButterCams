@@ -12,6 +12,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -52,10 +53,28 @@ Usage:
 Run "buttercams setup <command> -h" for the options of a setup command.
 `
 
+// doubleClicked explains, to someone who started buttercams.exe from
+// Explorer, what the program is and how to use it.
+const doubleClicked = `buttercams.exe is the ButterCams recorder. It has no window of its own:
+it runs as a Windows service, and you use it through its settings page.
+
+  - To install ButterCams, run ButterCams-%[1]s-setup.exe instead.
+    It sets up the data folder, the first administrator and the service.
+  - Once installed, open the settings page from the Start menu
+    ("ButterCams Settings"), or at https://localhost:8650 in a browser
+    (or the port you chose during setup).
+  - To run it by hand, open a Command Prompt and type a command, for
+    example:  buttercams console
+
+`
+
 func main() {
 	if len(os.Args) < 2 {
+		if winsvc.OwnConsole() {
+			fmt.Printf(doubleClicked, version.Version)
+		}
 		fmt.Fprintf(os.Stderr, usage, version.Version)
-		os.Exit(2)
+		exit(2)
 	}
 	var err error
 	switch os.Args[1] {
@@ -80,12 +99,39 @@ func main() {
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", os.Args[1])
 		fmt.Fprintf(os.Stderr, usage, version.Version)
-		os.Exit(2)
+		exit(2)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "buttercams:", err)
-		os.Exit(1)
+		exit(1)
 	}
+	exit(0)
+}
+
+// exit ends a command a person runs. When the program has a console window
+// of its own (it was double-clicked, or started from a shortcut), the window
+// would close before anything could be read, so it waits for Enter first.
+// Only the commands a person runs reach here: service, worker, mover and
+// media never pause, and setup is run by the installer with its output
+// captured.
+func exit(code int) {
+	if pauses() && winsvc.OwnConsole() {
+		fmt.Print("\nPress Enter to close this window.")
+		bufio.NewReader(os.Stdin).ReadString('\n')
+	}
+	os.Exit(code)
+}
+
+// pauses reports whether the command in os.Args may wait for Enter.
+func pauses() bool {
+	if len(os.Args) < 2 {
+		return true
+	}
+	switch os.Args[1] {
+	case "service", "worker", "mover", "media", "setup":
+		return false
+	}
+	return true
 }
 
 func runService(args []string) error {

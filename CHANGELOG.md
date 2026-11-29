@@ -5,6 +5,15 @@ workflow publishes the sections of every version since the last release as
 the release notes, so write them for the people who install ButterCams.
 `bump` (see docs/RELEASING.md) adds the section for a new version.
 
+## 2.0.2
+
+- Opening `buttercams.exe` with a double-click no longer just flashes a
+  window that closes at once. It now explains that ButterCams runs as a
+  service and is installed with `ButterCams-<version>-setup.exe`, where the
+  settings page is, and waits for Enter before the window closes. Commands
+  started from a shortcut, such as `buttercams console`, also wait for
+  Enter when they stop, so their last message can be read.
+
 ## 2.0.1
 
 Fixes from a review of the whole of ButterCams after version 2.0.0.

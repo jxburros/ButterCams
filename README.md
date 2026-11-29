@@ -41,6 +41,8 @@ plays the recordings on a timeline.
 The Windows installer (`ButterCams-<version>-setup.exe`) and the program on
 its own (`ButterCams-<version>-windows-x64.exe`) are on the
 [releases page](https://github.com/jxburros/ButterCams/releases).
+To install, run the installer. The program on its own has no window and is
+for scripted setups and running from a Command Prompt.
 [docs/OPERATIONS.md](docs/OPERATIONS.md) covers installing.
 
 ## Build and try it

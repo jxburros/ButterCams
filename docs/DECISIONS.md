@@ -761,6 +761,21 @@ limit (4 MB) once, up to the size kept; the normal limit applies from its
 first write. Without this, a 4K stream with long keyframe intervals showed
 a new viewer nothing until its next keyframe.
 
+### 65. A double-clicked buttercams.exe explains itself
+
+`buttercams.exe` is a console program with sub-commands and no window of
+its own. Started from Explorer it printed its usage and exited, and the
+console closed before anyone could read it, which looked like a crash. When
+the process is the only one on its console (`winsvc.OwnConsole`, from
+`GetConsoleProcessList`), so its window would close with it, the commands a
+person runs now print what they printed before and wait for Enter; with no
+command they first say that ButterCams is installed with the setup program
+and used through the settings page. `service`, `worker`, `mover`, `media`
+and `setup` never wait: they have no console of their own or are run by the
+installer, and a worker reading stdin would eat its IPC messages. Explorer
+is not offered a way to start the service or `console` mode by double-click,
+because both need an installed data folder and administrator rights.
+
 ## Not verified here
 
 The build environment was Linux without a Windows machine. These parts are
