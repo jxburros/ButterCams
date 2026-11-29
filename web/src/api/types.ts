@@ -189,6 +189,77 @@ export interface SubStreamTestResult {
   warnings: string[];
 }
 
+/** Body of POST /cameras/onvif/query. */
+export interface OnvifQueryInput {
+  /** A saved camera whose password is used when `password` is empty. */
+  id?: string;
+  /** Device service address from a search; when set, host and port are not used. */
+  serviceUrl?: string;
+  host?: string;
+  /** The camera's ONVIF (HTTP) port; 0 or absent means 80. */
+  port?: number;
+  username: string;
+  password?: string;
+}
+
+export interface OnvifProfile {
+  token: string;
+  name: string;
+  /** h264, h265, jpeg, mpeg4 or as the camera says. */
+  videoCodec: string;
+  width: number;
+  height: number;
+  fps: number;
+  bitrateKbps: number;
+  audioCodec: string;
+  /** Stream address without credentials; "" when the camera gave none. */
+  rtspUrl: string;
+  host: string;
+  port: number;
+  path: string;
+  error: string;
+}
+
+/** Response of POST /cameras/onvif/query. */
+export interface OnvifInfo {
+  ok: boolean;
+  error: string;
+  serviceUrl: string;
+  manufacturer: string;
+  model: string;
+  firmware: string;
+  serialNumber: string;
+  hardwareId: string;
+  profiles: OnvifProfile[];
+  /** Suggested profile tokens; "" when none fits. */
+  mainProfile: string;
+  subProfile: string;
+  clockOffsetSeconds: number;
+  warnings: string[];
+}
+
+export interface OnvifDevice {
+  address: string;
+  serviceUrl: string;
+  serviceUrls: string[];
+  host: string;
+  port: number;
+  name: string;
+  hardware: string;
+  location: string;
+  types: string[];
+  from: string;
+  /** IDs of saved cameras on this host. */
+  cameras: string[];
+}
+
+/** Response of POST /cameras/onvif/discover. */
+export interface OnvifDiscoverResponse {
+  devices: OnvifDevice[];
+  interfaces: string[];
+  warnings: string[];
+}
+
 /** Body of POST /cameras/import. */
 export interface CameraImportRequest {
   /** CSV text: `name,host,port,path,username,password,destinations` (destinations separated by `;`). */

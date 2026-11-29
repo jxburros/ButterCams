@@ -1,7 +1,16 @@
 import { useState } from 'react';
 import type { ClipboardEvent, FormEvent } from 'react';
 import { api } from '../api/client';
-import type { Camera, CameraInput, CameraTestResult, Destination, SubStreamTestResult, Transport } from '../api/types';
+import type {
+  Camera,
+  CameraInput,
+  CameraTestResult,
+  Destination,
+  OnvifInfo,
+  OnvifProfile,
+  SubStreamTestResult,
+  Transport,
+} from '../api/types';
 import { Alert } from '../components/Alert';
 import { CheckboxField, SelectField, TextField } from '../components/Fields';
 import {
@@ -14,6 +23,8 @@ import type { FieldErrors } from '../lib/forms';
 import { hasErrors, serverErrors } from '../lib/forms';
 import { DEFAULT_RTSP_PORT, parseRtspUrl } from '../lib/rtspUrl';
 import { checkCameraHost, checkId, checkPort, idFromName } from '../lib/validate';
+import type { OnvifStart } from './OnvifFill';
+import { OnvifFill, fitsSubStream } from './OnvifFill';
 
 interface Values {
   name: string;
@@ -49,12 +60,19 @@ const FIELDS = [
   'destinationIds',
 ] as const;
 
-function initialValues(camera: Camera | null): Values {
+/** Values for a new camera found by an ONVIF search. */
+export interface CameraPrefill {
+  name: string;
+  host: string;
+  onvif: OnvifStart;
+}
+
+function initialValues(camera: Camera | null, prefill: CameraPrefill | null): Values {
   if (camera === null) {
     return {
-      name: '',
-      id: '',
-      host: '',
+      name: prefill?.name ?? '',
+      id: prefill ? idFromName(prefill.name) : '',
+      host: prefill?.host ?? '',
       port: String(DEFAULT_RTSP_PORT),
       path: '',
       subStreamPath: '',
@@ -241,13 +259,15 @@ interface CameraFormProps {
   /** IDs already taken by other cameras. */
   existingIds: readonly string[];
   destinations: readonly Destination[];
+  /** For a new camera: values from an ONVIF search. */
+  prefill?: CameraPrefill | null;
   onSaved: (camera: Camera) => void;
   onCancel: () => void;
 }
 
-export function CameraForm({ camera, existingIds, destinations, onSaved, onCancel }: CameraFormProps) {
+export function CameraForm({ camera, existingIds, destinations, prefill = null, onSaved, onCancel }: CameraFormProps) {
   const creating = camera === null;
-  const [values, setValues] = useState<Values>(() => initialValues(camera));
+  const [values, setValues] = useState<Values>(() => initialValues(camera, prefill));
   const [idEdited, setIdEdited] = useState(false);
   const [url, setUrl] = useState('');
   const [urlNote, setUrlNote] = useState<string | null>(null);
@@ -257,7 +277,9 @@ export function CameraForm({ camera, existingIds, destinations, onSaved, onCance
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<CameraTestResult | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
-  const busy = saving || testing;
+  const [asking, setAsking] = useState(false);
+  const [onvifNote, setOnvifNote] = useState<string | null>(null);
+  const busy = saving || testing || asking;
 
   function set<K extends keyof Values>(key: K, value: Values[K]) {
     setValues((current) => ({ ...current, [key]: value }));
@@ -302,6 +324,32 @@ export function CameraForm({ camera, existingIds, destinations, onSaved, onCance
       return rest;
     });
     return next;
+  }
+
+  /** Fills in the connection fields from streams the camera reported over ONVIF. */
+  function applyOnvif(main: OnvifProfile, sub: OnvifProfile | null, info: OnvifInfo) {
+    setValues((current) => {
+      const next: Values = { ...current, host: main.host, port: String(main.port), path: main.path };
+      if (sub !== null && fitsSubStream(main, sub)) next.subStreamPath = sub.path;
+      if (current.name.trim() === '') {
+        const name = [info.manufacturer, info.model].filter((part) => part !== '').join(' ');
+        next.name = name;
+        if (creating && !idEdited) next.id = idFromName(name);
+      }
+      return next;
+    });
+    setUrl('');
+    setUrlNote(null);
+    setTestResult(null);
+    setOnvifNote(
+      sub !== null && !fitsSubStream(main, sub)
+        ? 'The suggested live grid stream is on another host or port, so the sub stream path was left as it was.'
+        : null,
+    );
+    setErrors((current) => {
+      const { host: _host, port: _port, path: _path, subStreamPath: _sub, ...rest } = current;
+      return rest;
+    });
   }
 
   function pasteUrl(event: ClipboardEvent<HTMLInputElement>) {
@@ -545,6 +593,18 @@ export function CameraForm({ camera, existingIds, destinations, onSaved, onCance
           <option value="udp">UDP</option>
         </SelectField>
       </fieldset>
+
+      <OnvifFill
+        host={values.host}
+        username={values.username}
+        password={values.password}
+        cameraId={camera?.id ?? null}
+        start={prefill?.onvif ?? null}
+        disabled={saving || testing}
+        onApply={applyOnvif}
+        onBusy={setAsking}
+      />
+      {onvifNote ? <Alert kind="warning">{onvifNote}</Alert> : null}
 
       <fieldset>
         <legend>Recording</legend>

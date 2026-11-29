@@ -12,9 +12,15 @@ spec are not repeated.
 - **Bandwidth limit for copies.** The mover is bounded to four concurrent
   copies; a per-destination MB/s limit would help on slow WAN links.
 - **Copy window.** Only copy to a destination during given hours (off-peak).
-- **RTSPS and ONVIF discovery.** Encrypted RTSP is already supported by the
-  RTSP library; the camera form has no field for it. ONVIF discovery could
-  fill in the camera list.
+- **RTSPS.** Encrypted RTSP is already supported by the RTSP library; the
+  camera form has no field for it.
+- **More ONVIF** (spec 11.4 covers search and reading stream addresses):
+  remember a camera's ONVIF port and endpoint address so a camera whose IP
+  address changed is found again; set the camera's clock or sub stream
+  codec over ONVIF; Media2 (`GetStreamUri` of ONVIF Profile T) for cameras
+  that list H.265 only there; PTZ; ONVIF events as a motion source for v3.
+- **Search other subnets** for cameras (unicast WS-Discovery or an address
+  range scan).
 - **16 kHz AAC.** The pure-Go AAC encoder only supports 44.1/48 kHz, so
   telephone audio is upsampled to 48 kHz. An encoder that supports 16 kHz
   would match the spec's wording and save a little CPU.

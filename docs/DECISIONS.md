@@ -761,6 +761,34 @@ limit (4 MB) once, up to the size kept; the normal limit applies from its
 first write. Without this, a 4K stream with long keyframe intervals showed
 a new viewer nothing until its next keyframe.
 
+### 65. ONVIF is read-only and saves nothing
+
+Added at the owner's request (spec 11.4). ONVIF only fills in the camera
+form: the recorder keeps using the saved RTSP address, so a camera whose
+ONVIF is broken or switched off records exactly as before, and nothing new
+is stored in `config.json`. The calls are Media (Profile S) only, which
+every ONVIF camera answers; Media2 is left out (docs/IDEAS.md).
+
+- WS-Security password digest is sent on every call, with the camera's
+  time from `GetSystemDateAndTime`, because many cameras refuse tokens
+  that are minutes off. HTTP digest is answered when a camera asks for it.
+  Basic authentication is never used.
+- Camera HTTPS certificates are self-made, so they are not verified; the
+  password is never sent in clear either way.
+- A stream address of `0.0.0.0` or loopback, which some cameras report, is
+  replaced with the address the camera was reached on. Credentials inside
+  a reported RTSP address are dropped.
+- A suggested sub stream must share the main stream's host and port,
+  because the configuration only has a sub stream *path*.
+- Discovery sends two Probes (types `NetworkVideoTransmitter` and
+  `tds:Device`, each twice) from each IPv4 interface with
+  `golang.org/x/net/ipv4` choosing the interface, and keeps answers whose
+  `RelatesTo` names one of them. It only listens; no port is opened for
+  long. Windows Firewall allows the unicast answers to a multicast request
+  by default.
+- "Cameras at this address" matches by host only; an NVR with several
+  channels shows all its cameras.
+
 ## Not verified here
 
 The build environment was Linux without a Windows machine. These parts are
@@ -775,6 +803,14 @@ cross-build and the collection and verification of the release files were
 run locally with the toolkit, but the hosted run (Inno Setup, smoke test,
 draft, publication) happens for the first time when it is dispatched. Use
 the dry run first.
+
+### ONVIF (2.1)
+
+Tested against the simulator's ONVIF device (`camsim --onvif-port`), which
+implements WS-Security and HTTP digest independently of the client, and a
+real multicast search on Linux. Not tried: real cameras of any brand,
+Windows Firewall with the service account, servers with several network
+cards.
 
 ### Version 2
 

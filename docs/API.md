@@ -145,6 +145,61 @@ recommends setting one.
 
 The CSV destinations column is a `;`-separated list of destination ids.
 
+### ONVIF (2.1, Admin)
+
+Setup aids for the camera form (spec 11.4). They read from cameras and
+change nothing, in the cameras or in ButterCams.
+
+`POST /cameras/onvif/query`
+
+```json
+{
+  "id": "front-door",          // optional: a saved camera whose password is used when none is sent
+  "serviceUrl": "http://192.168.1.50/onvif/device_service", // optional, from a search; replaces host and port
+  "host": "192.168.1.50", "port": 80,   // port 0 or absent means 80
+  "username": "admin", "password": "secret"
+}
+```
+
+400 with field `host`, `onvifPort` or `serviceUrl` when the input is unusable.
+Otherwise 200 with:
+
+```json
+{
+  "ok": true, "error": "",     // error is a sentence for the form when ok is false
+  "serviceUrl": "http://192.168.1.50/onvif/device_service",
+  "manufacturer": "HIKVISION", "model": "DS-2CD2143G2-I", "firmware": "V5.7.3", "serialNumber": "…", "hardwareId": "…",
+  "profiles": [
+    { "token": "Profile_1", "name": "mainStream", "videoCodec": "h265", "width": 2688, "height": 1520,
+      "fps": 20, "bitrateKbps": 4096, "audioCodec": "G.711",
+      "rtspUrl": "rtsp://192.168.1.50:554/Streaming/Channels/101", // never with credentials
+      "host": "192.168.1.50", "port": 554, "path": "/Streaming/Channels/101", "error": "" }
+  ],
+  "mainProfile": "Profile_1",  // suggested for recording; "" when no H.264/H.265 profile
+  "subProfile": "Profile_2",   // suggested sub stream (same host and port); "" when none
+  "clockOffsetSeconds": -3,    // camera clock minus server clock
+  "warnings": []
+}
+```
+
+`POST /cameras/onvif/discover` (no body) searches for about 3 seconds:
+
+```json
+{
+  "devices": [
+    { "address": "urn:uuid:…", "serviceUrl": "http://192.168.1.50/onvif/device_service",
+      "serviceUrls": ["http://192.168.1.50/onvif/device_service"], "host": "192.168.1.50", "port": 80,
+      "name": "Front Door", "hardware": "DS-2CD2143G2-I", "location": "", "types": ["NetworkVideoTransmitter"],
+      "from": "192.168.1.50",
+      "cameras": ["front-door"] }   // saved cameras with this host
+  ],
+  "interfaces": ["192.168.1.10"],   // where the search was sent from
+  "warnings": []
+}
+```
+
+409 `busy` while another search runs.
+
 ## Destinations
 
 `GET /destinations` →

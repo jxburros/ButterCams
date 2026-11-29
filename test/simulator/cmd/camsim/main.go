@@ -9,6 +9,7 @@
 //	camsim --sub                               add a low-resolution sub stream to each
 //	camsim --sub --sub-video h265              … an H.265 one
 //	camsim --sub --sub-refuse                  … one that refuses connections
+//	camsim --sub --onvif-port 8080 --discovery ONVIF on ports 8080…, answering searches
 //
 // Streams are served at rtsp://<listen>/cam1 … /camN, sub streams at
 // rtsp://<listen>/cam1/sub … /camN/sub.
@@ -17,8 +18,12 @@ package main
 import (
 	"flag"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -40,6 +45,8 @@ func main() {
 	sub := flag.Bool("sub", false, "also serve a low-resolution sub stream at /camN/sub")
 	subVideo := flag.String("sub-video", "h264", "codec of the sub stream: h264 or h265")
 	subRefuse := flag.Bool("sub-refuse", false, "the sub stream refuses every connection")
+	onvifPort := flag.Int("onvif-port", 0, "serve ONVIF for camera N on this port + N - 1 (0 = no ONVIF)")
+	discovery := flag.Bool("discovery", false, "answer ONVIF WS-Discovery searches (needs --onvif-port)")
 	flag.Parse()
 
 	var streams []simulator.Stream
@@ -62,8 +69,49 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Printf("camsim: %d camera(s) at rtsp://%s/cam1 … /cam%d\n", *count, srv.Addr(), *count)
+	if *onvifPort > 0 {
+		serveONVIF(srv.Addr(), *onvifPort, *count, *sub, *video, *user, *password, *discovery)
+	}
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	<-sig
 	srv.Close()
+}
+
+// serveONVIF gives each simulated camera an ONVIF device service.
+func serveONVIF(rtspAddr string, base, count int, sub bool, video, user, password string, discovery bool) {
+	host, _, _ := net.SplitHostPort(rtspAddr)
+	enc := map[string]string{"h264": "H264", "h265": "H265", "mjpeg": "JPEG"}[video]
+	var entries []simulator.DiscoveryEntry
+	for i := 1; i <= count; i++ {
+		path := fmt.Sprintf("/cam%d", i)
+		dev := &simulator.ONVIFDevice{
+			Manufacturer: "camsim", Model: "Simulated " + strings.ToUpper(video), Firmware: "1.0", Serial: strconv.Itoa(i),
+			Username: user, Password: password,
+			Profiles: []simulator.ONVIFProfile{{Token: "main", Name: "Main stream", Encoding: enc, Width: 1280, Height: 720, FPS: 25, URI: "rtsp://" + rtspAddr + path}},
+		}
+		if sub {
+			dev.Profiles = append(dev.Profiles, simulator.ONVIFProfile{Token: "sub", Name: "Sub stream", Encoding: "H264", Width: 320, Height: 180, FPS: 25, URI: "rtsp://" + rtspAddr + simulator.SubPath(path)})
+		}
+		addr := net.JoinHostPort(host, strconv.Itoa(base+i-1))
+		go func() {
+			if err := http.ListenAndServe(addr, dev); err != nil {
+				fmt.Fprintln(os.Stderr, "camsim: onvif:", err)
+			}
+		}()
+		entries = append(entries, simulator.DiscoveryEntry{
+			UUID: fmt.Sprintf("00000000-0000-4000-8000-%012d", i), Name: fmt.Sprintf("Sim camera %d", i), Model: "camsim",
+			XAddrs: []string{"http://" + addr + "/onvif/device_service"},
+		})
+	}
+	fmt.Printf("camsim: ONVIF at http://%s:%d/onvif/device_service …\n", host, base)
+	if discovery {
+		conn, err := simulator.ListenDiscovery()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "camsim: discovery:", err)
+			return
+		}
+		go simulator.ServeDiscovery(conn, entries)
+		fmt.Println("camsim: answering ONVIF searches")
+	}
 }

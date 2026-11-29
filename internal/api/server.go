@@ -45,6 +45,8 @@ type Server struct {
 
 	routeList []RouteInfo
 	media     *mediaGate
+	// onvifSearch lets one ONVIF network search run at a time.
+	onvifSearch sync.Mutex
 
 	mu      sync.Mutex
 	srv     *http.Server
@@ -468,6 +470,8 @@ func (s *Server) routes() http.Handler {
 	api("POST "+p+"/cameras", accessAdmin, CamAdmin, s.handleCameraCreate)
 	api("POST "+p+"/cameras/test", accessAdmin, CamAdmin, s.handleCameraTest)
 	api("POST "+p+"/cameras/import", accessAdmin, CamAdmin, s.handleCameraImport)
+	api("POST "+p+"/cameras/onvif/discover", accessAdmin, CamAdmin, s.handleONVIFDiscover)
+	api("POST "+p+"/cameras/onvif/query", accessAdmin, CamAdmin, s.handleONVIFQuery)
 	api("PUT "+p+"/cameras/{id}", accessAdmin, CamAdmin, s.handleCameraUpdate)
 	api("DELETE "+p+"/cameras/{id}", accessAdmin, CamAdmin, s.handleCameraDelete)
 

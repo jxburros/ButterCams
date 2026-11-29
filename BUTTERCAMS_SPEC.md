@@ -487,6 +487,7 @@ Events older than 90 days are pruned daily.
    - Fields: name, host, port, path (or a pasted full URL), username, password, transport, record audio, destinations.
    - **Test connection** button: connect once, report video codec, resolution, fps, keyframe interval, audio codec, and whether a second session is allowed. Warn if the keyframe interval is over 2 s: "Set the camera's I-frame interval to 1–2 seconds for clean hourly rollovers."
    - **Bulk import** from CSV: `name,host,port,path,username,password,destinations`.
+   - **ONVIF** (11.4): **Find cameras** searches the local network; **Get streams from the camera** fills in host, port, path and sub stream path.
 3. **Destinations:** list; add or edit (name, type, path, username, password, cap GB, max age days); **Test** button (7.4); used space and queue.
 4. **Recordings:** choose camera and date; list hour files with start, end, size, gap flags and where each copy lives; download links (Viewer and Admin).
 5. **Events:** filterable log of the `events` table.
@@ -504,6 +505,8 @@ All forms validate on the client and the server. Use plain, specific error messa
 | PUT | `/api/v1/cameras/{id}` | Update |
 | DELETE | `/api/v1/cameras/{id}` | Delete |
 | POST | `/api/v1/cameras/test` | Test a camera config without saving |
+| POST | `/api/v1/cameras/onvif/discover` | Search the local network for ONVIF cameras (11.4) |
+| POST | `/api/v1/cameras/onvif/query` | Ask one camera over ONVIF for its make, model and streams (11.4) |
 | GET/POST/PUT/DELETE | `/api/v1/destinations[/{id}]` | Destinations CRUD |
 | POST | `/api/v1/destinations/test` | Test a destination |
 | GET | `/api/v1/segments?camera=&date=` | List segments |
@@ -516,6 +519,17 @@ All forms validate on the client and the server. Use plain, specific error messa
 | POST | `/api/v1/auth/login`, `/logout` | Session |
 
 The API is the contract later versions build on. Add endpoints freely later; never change existing ones without a new version prefix.
+
+### 11.4 ONVIF (added in 2.1)
+
+ONVIF is a setup aid for the camera form. It never takes part in recording: cameras are still recorded from the RTSP address saved in `config.json`, and nothing about ONVIF is saved.
+
+- **Query** (`POST /cameras/onvif/query`, Admin): given a host and ONVIF port (default 80), or a device service address from a search, and a user name and password, ask the camera with ONVIF Profile S calls only: `GetSystemDateAndTime`, `GetDeviceInformation`, `GetCapabilities` (or `GetServices`), `GetProfiles`, and `GetStreamUri` per profile. Read-only: never call an operation that changes the camera.
+  - Authentication: WS-Security UsernameToken with password digest, timed by the camera's clock; HTTP digest when the camera asks for it. Never send a password in clear text.
+  - Report make, model, firmware, serial number and every video profile (codec, resolution, frame rate, RTSP address without credentials). Suggest the largest H.264/H.265 profile for recording and the smallest other H.264 profile of the same video source, host and port for the sub stream. Warn when the camera clock is more than 2 minutes off.
+  - Like Test connection, a camera that fails answers `ok: false` with a plain message, not an HTTP error.
+- **Discovery** (`POST /cameras/onvif/discover`, Admin): send a WS-Discovery Probe to `239.255.255.250:3702` from every IPv4 interface and collect answers for 3 s. Report each device's address, name and hardware from its scopes, and which saved cameras use the same host. One search at a time. Multicast does not cross routers: cameras on other subnets are added by address.
+- Both run in the guardian's web server under the normal handler timeout, like Test connection, and never touch workers.
 
 ---
 

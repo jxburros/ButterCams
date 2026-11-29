@@ -5,6 +5,18 @@ workflow publishes the sections of every version since the last release as
 the release notes, so write them for the people who install ButterCams.
 `bump` (see docs/RELEASING.md) adds the section for a new version.
 
+## 2.1.0
+
+ONVIF:
+
+- **Cameras → Find cameras** searches the server's network for ONVIF
+  cameras and adds one with its name and address filled in.
+- **Get streams from the camera** in the camera form asks the camera over
+  ONVIF for its make, model and streams, and fills in the host, port, path
+  and sub stream path. It warns when the camera's clock is off.
+- ONVIF only helps fill in the form. Recording still uses the RTSP address,
+  and cameras without ONVIF are added as before.
+
 ## 2.0.1
 
 Fixes from a review of the whole of ButterCams after version 2.0.0.

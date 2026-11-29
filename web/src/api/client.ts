@@ -6,6 +6,9 @@ import type {
   CameraImportResponse,
   CameraInput,
   CameraTestResult,
+  OnvifDiscoverResponse,
+  OnvifInfo,
+  OnvifQueryInput,
   CamerasResponse,
   CertificateInfo,
   CertificateResponse,
@@ -240,6 +243,18 @@ export const api = {
       ...result,
       warnings: list(result.warnings),
       sub: result.sub ? { ...result.sub, warnings: list(result.sub.warnings) } : null,
+    };
+  },
+  onvifQuery: async (body: OnvifQueryInput): Promise<OnvifInfo> => {
+    const info = await request<OnvifInfo>('POST', '/cameras/onvif/query', { body });
+    return { ...info, profiles: list(info.profiles), warnings: list(info.warnings) };
+  },
+  onvifDiscover: async (): Promise<OnvifDiscoverResponse> => {
+    const response = await request<OnvifDiscoverResponse>('POST', '/cameras/onvif/discover', { body: {} });
+    return {
+      devices: list(response.devices).map((device) => ({ ...device, cameras: list(device.cameras) })),
+      interfaces: list(response.interfaces),
+      warnings: list(response.warnings),
     };
   },
   importCameras: async (body: CameraImportRequest): Promise<CameraImportResponse> => {
