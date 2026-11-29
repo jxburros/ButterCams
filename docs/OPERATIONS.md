@@ -310,6 +310,19 @@ Live view and playback:
   list of recordings in line with what is on disk. Recording continues while
   it runs.
 
+- **Updates:** *Check for updates* asks GitHub whether a newer version
+  exists, and shows what changed. ButterCams never checks by itself; a
+  server without internet simply gets no answer. *Install* downloads the
+  installer, checks it against the release's checksum file, and runs it:
+  **recording stops for about a minute** while the service is replaced and
+  restarted, then carries on by itself. Settings, accounts and recordings
+  are kept. The page shows the result when the service is back, and Events
+  has an *update installed* or *update failed* entry. The download and the
+  installer's log are in `<dataRoot>\updates`. *Also offer preview
+  versions* includes pre-releases. Installing from the page needs the
+  service to run as Local System or another administrator; otherwise the
+  page links the release to install by hand.
+
 ## 10. Files and logs
 
 | Path | Content |
@@ -340,6 +353,7 @@ buttercams.exe setup init ...                   prepare a data folder and the fi
 buttercams.exe setup install-service ...        register and start the service
 buttercams.exe setup uninstall-service [--remove-data]
 buttercams.exe setup test-destination --dest-path PATH [--dest-user U]
+buttercams.exe setup apply-update ...           used by the update center (System → Updates)
 ```
 
 Forgot every administrator password: stop the service, delete

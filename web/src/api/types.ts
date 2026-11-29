@@ -495,6 +495,71 @@ export interface SystemInfo {
   rebuild: RebuildStatus;
   live: LiveSettings;
   media: MediaStatus;
+  /** Absent from a server older than 2.2. */
+  updates?: UpdateSettings;
+}
+
+/** Update center setting (spec 11.5). */
+export interface UpdateSettings {
+  /** Also offer preview (pre-release) versions. */
+  includePreview: boolean;
+}
+
+export interface UpdateRelease {
+  version: string;
+  tag: string;
+  name: string;
+  /** Release notes, as written on GitHub (Markdown). */
+  notes: string;
+  publishedAt: Timestamp;
+  prerelease: boolean;
+  /** The release's page on GitHub. */
+  url: string;
+  installerSize: number;
+}
+
+export interface UpdateCheck {
+  checkedAt: Timestamp;
+  includePreview: boolean;
+  /** Why the check failed; "" when it worked. */
+  error: string;
+  /** The newest release of the channel; null when there is none or the check failed. */
+  latest: UpdateRelease | null;
+  updateAvailable: boolean;
+}
+
+export type UpdateInstallState = 'idle' | 'downloading' | 'starting' | 'started' | 'failed';
+
+export interface UpdateInstall {
+  state: UpdateInstallState;
+  version: string;
+  error: string;
+  bytes: number;
+  total: number;
+  startedAt: Timestamp;
+}
+
+export interface UpdateLast {
+  from: string;
+  to: string;
+  installed: boolean;
+  exitCode: number | null;
+  log: string;
+  finishedAt: Timestamp;
+}
+
+/** GET /system/update and the answers of check and install. */
+export interface UpdateStatus {
+  current: string;
+  repo: string;
+  canInstall: boolean;
+  /** Why updates must be installed by hand; "" when they can be installed from here. */
+  reason: string;
+  /** null until an Admin has checked since the service started. */
+  check: UpdateCheck | null;
+  install: UpdateInstall;
+  /** The update installed (or attempted) before this start; null when none. */
+  last: UpdateLast | null;
 }
 
 /** Live view and playback switches (spec 16.8). */
@@ -529,6 +594,7 @@ export interface SystemUpdate {
   staging?: StagingSettings;
   logging?: LoggingSettings;
   live?: Partial<LiveSettings>;
+  updates?: Partial<UpdateSettings>;
 }
 
 /** Response of POST /system/rebuild-index (202). */

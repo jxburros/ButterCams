@@ -79,7 +79,7 @@ These rules override convenience. Any code that breaks one is a bug.
 | Password hashing | `golang.org/x/crypto/argon2` (argon2id) | |
 | Secret storage | Windows DPAPI (`CryptProtectData`, machine scope) | Camera and share passwords |
 
-**Do not use:** CGO, Electron, any cloud service, telemetry, or any runtime that must be installed separately (except optional ffmpeg for audio, bundled by the installer).
+**Do not use:** CGO, Electron, any cloud service, telemetry, or any runtime that must be installed separately (except optional ffmpeg for audio, bundled by the installer). The one exception is the update center (11.5): when an Admin presses its buttons, ButterCams reads the public release list of its GitHub repository and downloads a release. It never contacts GitHub on its own and sends nothing about the installation.
 
 ---
 
@@ -491,7 +491,7 @@ Events older than 90 days are pruned daily.
 3. **Destinations:** list; add or edit (name, type, path, username, password, cap GB, max age days); **Test** button (7.4); used space and queue.
 4. **Recordings:** choose camera and date; list hour files with start, end, size, gap flags and where each copy lives; download links (Viewer and Admin).
 5. **Events:** filterable log of the `events` table.
-6. **System:** staging path and floor; port, address, allowed subnets; certificate; users; log retention; export config (passwords removed) and import; rebuild index; version and uptime.
+6. **System:** staging path and floor; port, address, allowed subnets; certificate; users; log retention; export config (passwords removed) and import; rebuild index; updates (11.5); version and uptime.
 
 All forms validate on the client and the server. Use plain, specific error messages.
 
@@ -515,6 +515,9 @@ All forms validate on the client and the server. Use plain, specific error messa
 | GET | `/api/v1/system` | Version, uptime, disk, config summary |
 | PUT | `/api/v1/system` | Update system settings |
 | POST | `/api/v1/system/rebuild-index` | Start rebuild |
+| GET | `/api/v1/system/update` | Update center state (11.5); never contacts GitHub |
+| POST | `/api/v1/system/update/check` | Ask GitHub for the newest release (11.5) |
+| POST | `/api/v1/system/update/install` | Download, verify and install a release (11.5) |
 | GET | `/api/v1/stream` | Server-Sent Events: stats and status changes |
 | POST | `/api/v1/auth/login`, `/logout` | Session |
 
@@ -530,6 +533,19 @@ ONVIF is a setup aid for the camera form. It never takes part in recording: came
   - Like Test connection, a camera that fails answers `ok: false` with a plain message, not an HTTP error.
 - **Discovery** (`POST /cameras/onvif/discover`, Admin): send a WS-Discovery Probe to `239.255.255.250:3702` from every IPv4 interface and collect answers for 3 s. Report each device's address, name and hardware from its scopes, and which saved cameras use the same host. One search at a time. Multicast does not cross routers: cameras on other subnets are added by address.
 - Both run in the guardian's web server under the normal handler timeout, like Test connection, and never touch workers.
+
+### 11.5 Update center (added in 2.2)
+
+Lets an Admin update ButterCams from the System page with the installer of a GitHub release of `jxburros/ButterCams` (docs/RELEASING.md).
+
+- **Check** only when an Admin presses *Check for updates*; never on a schedule or at start. Read the repository's public release list (no account, no token, no data about the installation). Offer the highest stable version that is newer than the running one; with `updates.includePreview` (config, System page) also pre-releases. Drafts and releases without both `ButterCams-<version>-setup.exe` and `SHA256SUMS.txt` are ignored. Show the release notes and a link to the release.
+- **Install** only on an Admin's confirmation that recording stops for about a minute, and only the version the last check offered (no downgrades, no reinstalls):
+  1. Download `SHA256SUMS.txt` and the installer into `<dataRoot>\updates`, over HTTPS from GitHub only (redirects elsewhere are refused). The installer must match its line in `SHA256SUMS.txt`, and GitHub's own digest of the file when it gives one; otherwise delete it and install nothing.
+  2. Copy `buttercams.exe` to `<dataRoot>\updates\buttercams-updater.exe` and start `buttercams-updater.exe setup apply-update` outside the service's job object, so it survives the service stopping and the installer can replace `buttercams.exe`.
+  3. The helper runs the installer silently (`/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LOG=…`); it upgrades as it does when run by hand (section 13): stop the service, replace the program, keep everything else, start the service. Then the helper starts the service itself, retrying for 3 minutes, **whatever the installer did**, so a failed installation never leaves recording stopped (rule 4).
+  4. At the next start the service compares its version with the one that was to be installed, records `update_installed` or `update_failed` (with the installer's exit code and log path) in the events, and deletes the downloads.
+- Where the installer cannot run (not a Windows service, or a service account without administrator rights), say why and link the release instead.
+- Nothing touches workers, and nothing runs until an Admin asks.
 
 ---
 
@@ -743,6 +759,7 @@ The **Recordings** page becomes the timeline. The v1 file list stays as a second
 }
 ```
 
+- 2.2 adds `"updates": {"includePreview": false}` (11.5); an older version ignores it.
 - `live.enabled: false` stops the media process and hides live view and playback. `live.mainStream: false` keeps the workers' restream off (grid and single view then use sub streams only).
 - `subStreamPath` (reserved in v1) is now used. The camera form gets a "Sub stream path" field, and **Test connection** also tests the sub stream and reports its codec and resolution. It warns when the sub stream is H.265 ("Set the sub stream to H.264 so every browser can show the grid") or larger than 1280×720.
 - `live.views` holds the **shared** views. `users.json`: each user gains `cameras` (`null` = all cameras, or a list of camera ids) and `views` (that user's own views, same shape, at most 50).

@@ -1986,3 +1986,22 @@ input[type='file']::file-selector-button {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* Release notes in the update center, shown as GitHub has them. */
+.release-notes {
+  max-height: 20rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--soft);
+  margin: 0.5rem 0 1rem;
+}
+.update-release details summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-top: 0.5rem;
+}

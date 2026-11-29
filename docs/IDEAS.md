@@ -40,6 +40,12 @@ spec are not repeated.
   `config.json` are already kept on disk).
 - **Code signing** of `buttercams.exe` and the installer.
 
+- **Scheduled update checks** (left out on purpose, decision 66), a
+  notice on the Dashboard when an update exists, and installing at a chosen
+  quiet hour.
+- **Code-signed releases checked by the updater**, so a release published
+  by someone else could not install.
+
 ## Web UI
 
 - Sort and filter the camera table; show cameras per worker.

@@ -36,6 +36,7 @@ import type {
   UserCreate,
   UserUpdate,
   UsersResponse,
+  UpdateStatus,
 } from './types';
 
 const BASE = '/api/v1';
@@ -332,6 +333,9 @@ export const api = {
   updateSystem: async (body: SystemUpdate): Promise<SystemInfo> =>
     tidySystem(await request<SystemInfo>('PUT', '/system', { body })),
   rebuildIndex: () => request<RebuildStarted>('POST', '/system/rebuild-index'),
+  updateStatus: () => request<UpdateStatus>('GET', '/system/update'),
+  checkForUpdate: () => request<UpdateStatus>('POST', '/system/update/check'),
+  installUpdate: (version: string) => request<UpdateStatus>('POST', '/system/update/install', { body: { version } }),
   uploadCertificate: async (body: CertificateUpload): Promise<CertificateResponse> => {
     const response = await request<CertificateResponse>('POST', '/system/certificate', { body });
     return { certificate: { ...response.certificate, dnsNames: list(response.certificate.dnsNames) } };

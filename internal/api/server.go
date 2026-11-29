@@ -19,6 +19,7 @@ import (
 
 	"github.com/jxburros/buttercams/internal/config"
 	"github.com/jxburros/buttercams/internal/index"
+	"github.com/jxburros/buttercams/internal/update"
 	"github.com/jxburros/buttercams/web"
 )
 
@@ -47,6 +48,8 @@ type Server struct {
 	media     *mediaGate
 	// onvifSearch lets one ONVIF network search run at a time.
 	onvifSearch sync.Mutex
+	// updater is the update center (spec 11.5).
+	updater *update.Updater
 
 	mu      sync.Mutex
 	srv     *http.Server
@@ -74,6 +77,8 @@ func NewServer(b Backend, dataRoot string, log *slog.Logger) (*Server, error) {
 	if err := s.reloadCertificate(); err != nil {
 		return nil, err
 	}
+	s.updater = newUpdater(dataRoot)
+	s.reportUpdate()
 	s.static = s.staticHandler()
 	s.handler = s.routes()
 	return s, nil
@@ -497,6 +502,9 @@ func (s *Server) routes() http.Handler {
 	api("GET "+p+"/system", accessViewer, CamFiltered, s.handleSystemGet)
 	api("PUT "+p+"/system", accessAdmin, CamAdmin, s.handleSystemPut)
 	api("POST "+p+"/system/rebuild-index", accessAdmin, CamAdmin, s.handleRebuild)
+	api("GET "+p+"/system/update", accessAdmin, CamAdmin, s.handleUpdateGet)
+	api("POST "+p+"/system/update/check", accessAdmin, CamAdmin, s.handleUpdateCheck)
+	api("POST "+p+"/system/update/install", accessAdmin, CamAdmin, s.handleUpdateInstall)
 	api("POST "+p+"/system/certificate", accessAdmin, CamAdmin, s.handleCertificate)
 	api("GET "+p+"/system/config/export", accessAdmin, CamAdmin, s.handleConfigExport)
 	api("POST "+p+"/system/config/import", accessAdmin, CamAdmin, s.handleConfigImport)

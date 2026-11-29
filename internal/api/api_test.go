@@ -360,6 +360,7 @@ func TestViewerCanReadButNotChange(t *testing.T) {
 		{"POST", "/system/rebuild-index", nil}, {"POST", "/users", map[string]any{}}, {"POST", "/cameras/test", map[string]any{}},
 		{"POST", "/system/certificate", map[string]any{}}, {"POST", "/system/config/import", map[string]any{}},
 		{"POST", "/cameras/onvif/discover", nil}, {"POST", "/cameras/onvif/query", map[string]any{"host": "h"}},
+		{"GET", "/system/update", nil}, {"POST", "/system/update/check", nil}, {"POST", "/system/update/install", map[string]any{"version": "9.9.9"}},
 	} {
 		status, out := a.do(tc.method, tc.path, tc.body)
 		if status != 403 || errCode(out) != "forbidden" {
